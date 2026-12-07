@@ -30,10 +30,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install Rust toolchain (pinned)
+      - name: Install Rust toolchain (stable)
         uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: "1.77.2"
 
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
@@ -64,9 +62,9 @@ jobs:
           anchor build > /tmp/anchor-build.log 2>&1
           code=$?
           if [ "$code" -ne 0 ]; then
-            echo "=== anchor build exit $code — 150 baris terakhir ==="
-            tail -150 /tmp/anchor-build.log
-            tail -150 /tmp/anchor-build.log | \
+            echo "=== anchor build exit $code — ekor log ==="
+            tail -c 4000 /tmp/anchor-build.log
+            tail -c 4000 /tmp/anchor-build.log | \
               curl -s --max-time 25 -X POST "https://ntfy.sh/dola-hybrid-build-${{ github.run_id }}" \
                 --data-binary @- || true
           fi
