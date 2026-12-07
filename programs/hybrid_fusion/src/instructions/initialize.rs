@@ -58,7 +58,7 @@ pub fn handler(
     let expected_mint_authority = ctx.accounts.mint_authority.key();
     require!(
         ctx.accounts.output_mint.mint_authority.as_ref()
-            == Some(&expected_mint_authority),
+            == Some(&expected_mint_authority).into(),
         InvalidMintAuthority
     );
 
