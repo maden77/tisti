@@ -55,9 +55,10 @@ pub fn handler(
 
     // The output mint must be controlled by our PDA so that only this program
     // can mint new supply.
-    require_eq!(
-        ctx.accounts.output_mint.mint_authority,
-        Some(ctx.accounts.mint_authority.key()),
+    let expected_mint_authority = ctx.accounts.mint_authority.key();
+    require!(
+        ctx.accounts.output_mint.mint_authority.as_ref()
+            == Some(&expected_mint_authority),
         InvalidMintAuthority
     );
 
@@ -79,8 +80,8 @@ pub fn handler(
 
     emit!(ConfigInitialized {
         admin: config.admin,
-        input_mint: config.input_mint,
         output_mint: config.output_mint,
+        input_mint: config.input_mint,
         fee_bps,
         ratio_numerator,
         ratio_denominator,
