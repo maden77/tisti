@@ -65,8 +65,19 @@ jobs:
           solana-keygen new --no-passphrase --force --outfile "$HOME/.config/solana/id.json"
           solana config set --url localhost
 
-      - name: anchor build
-        run: anchor build
+      - name: anchor build (log diteruskan ke ntfy jika gagal)
+        run: |
+          set +e
+          anchor build > /tmp/anchor-build.log 2>&1
+          code=$?
+          if [ "$code" -ne 0 ]; then
+            echo "=== anchor build exit $code — 150 baris terakhir ==="
+            tail -150 /tmp/anchor-build.log
+            tail -150 /tmp/anchor-build.log | \
+              curl -s --max-time 25 -X POST "https://ntfy.sh/dola-hybrid-build-${{ github.run_id }}" \
+                --data-binary @- || true
+          fi
+          exit "$code"
 
       - name: Sync program IDs (target/deploy keypair -> declare_id! & Anchor.toml)
         run: anchor keys sync

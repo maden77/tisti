@@ -58,8 +58,19 @@ jobs:
           command -v anchor
           anchor --version
 
-      - name: Generate IDL (anchor build)
-        run: anchor build
+      - name: Generate IDL (anchor build, log diteruskan jika gagal)
+        run: |
+          set +e
+          anchor build > /tmp/anchor-build.log 2>&1
+          code=$?
+          if [ "$code" -ne 0 ]; then
+            echo "=== anchor build exit $code — 150 baris terakhir ==="
+            tail -150 /tmp/anchor-build.log
+            tail -150 /tmp/anchor-build.log | \
+              curl -s --max-time 25 -X POST "https://ntfy.sh/dola-hybrid-build-${{ github.run_id }}" \
+                --data-binary @- || true
+          fi
+          exit "$code"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
