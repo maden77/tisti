@@ -9,7 +9,7 @@ on:
 
 env:
   ANCHOR_VERSION: "0.30.1"
-  SOLANA_VERSION: "1.18.26"
+  SOLANA_VERSION: "3.1.10"
   NODE_VERSION: "22.x"
 
 jobs:
@@ -38,7 +38,7 @@ jobs:
           sudo apt-get install -y -qq libssl3 libudev1 zlib1g ca-certificates
           mkdir -p "$HOME/.solana-bin"
           curl -SLf --retry 3 --retry-all-errors \
-            "https://github.com/solana-labs/solana/releases/download/v${SOLANA_VERSION}/solana-release-x86_64-unknown-linux-gnu.tar.bz2" \
+            "https://github.com/anza-xyz/agave/releases/download/v${SOLANA_VERSION}/solana-release-x86_64-unknown-linux-gnu.tar.bz2" \
             -o /tmp/solana.tar.bz2
           tar -xjf /tmp/solana.tar.bz2 -C "$HOME/.solana-bin" --strip-components=1
           echo "$HOME/.solana-bin/bin" >> "$GITHUB_PATH"
@@ -78,11 +78,6 @@ jobs:
           mkdir -p "$HOME/.config/solana"
           solana-keygen new --no-passphrase --force --outfile "$HOME/.config/solana/id.json"
           solana config set --url localhost
-
-      - name: Seed reproducible program Cargo.lock dari Anchor 0.30.1
-        run: |
-          cp /tmp/anchor-src/Cargo.lock "$GITHUB_WORKSPACE/Cargo.lock"
-          cargo generate-lockfile
 
       - name: anchor build (log diteruskan ke ntfy jika gagal)
         run: |
