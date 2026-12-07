@@ -42,7 +42,7 @@ export function loadProgram(connection: Connection, wallet: unknown): Program<Hy
   // from the IDL. When the deployed address differs from the bundled IDL
   // address (e.g. localnet placeholder), override the internal id from
   // VITE_PROGRAM_ID.
-  const program = new Program(idl as never, provider) as Program<HybridFusion>;
+  const program = new Program(idl as never, provider) as unknown as Program<HybridFusion>;
   if (import.meta.env.VITE_PROGRAM_ID) {
     (program as unknown as { _programId: PublicKey })._programId = new PublicKey(
       import.meta.env.VITE_PROGRAM_ID,
@@ -77,7 +77,7 @@ export async function initializeConfig(
       inputMint: params.inputMint,
       outputMint: params.outputMint,
       mintAuthority: mintAuthPda,
-    })
+    } as Record<string, PublicKey>)
     .rpc();
 }
 
@@ -112,7 +112,7 @@ export async function fusionBurnMint(
       userOutputAta,
       feeRecipientAta: feeAta,
       mintAuthority: mintAuthPda,
-    })
+    } as Record<string, PublicKey>)
     .transaction();
 
   const signed = await wallet.signTransaction(tx);
