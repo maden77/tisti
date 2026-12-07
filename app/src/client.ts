@@ -77,7 +77,7 @@ export async function initializeConfig(
       inputMint: params.inputMint,
       outputMint: params.outputMint,
       mintAuthority: mintAuthPda,
-    } as Record<string, PublicKey>)
+    } as never)
     .rpc();
 }
 
@@ -112,7 +112,7 @@ export async function fusionBurnMint(
       userOutputAta,
       feeRecipientAta: feeAta,
       mintAuthority: mintAuthPda,
-    } as Record<string, PublicKey>)
+    } as never)
     .transaction();
 
   const signed = await wallet.signTransaction(tx);
