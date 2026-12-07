@@ -30,10 +30,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install Rust toolchain 1.85.0
+      - name: Install Rust toolchain stable
         uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: "1.85.0"
+          toolchain: stable
 
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
