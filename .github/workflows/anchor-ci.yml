@@ -22,10 +22,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Rust toolchain stable (dewasa untuk dependency anchor-cli terbaru)
+      - name: Install Rust toolchain 1.85.0 (cocok untuk solana 1.18 + time 0.3.41)
         uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: stable
+          toolchain: "1.85.0"
 
       - name: Cache Cargo build artifacts
         uses: Swatinem/rust-cache@v2
