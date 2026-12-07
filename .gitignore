@@ -1,0 +1,23 @@
+# Anchor / Solana
+.target/
+target/
+.anchor/
+dist/
+build/
+
+# Node
+node_modules/
+app/node_modules/
+
+# Env & secrets
+.env
+.env.local
+.env.*.local
+
+# Solana keystore (jangan commit!)
+*.json.key
+*.keypair.json
+id.json
+
+# Logs
+*.log

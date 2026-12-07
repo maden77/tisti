@@ -1,0 +1,14 @@
+[workspace]
+members = ["programs/*"]
+resolver = "2"
+
+# Optimasi build on-chain untuk ukuran & keamanan produksi.
+[profile.release]
+overflow-checks = true
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+
+[profile.release.build-override]
+opt-level = 3
+incremental = false
