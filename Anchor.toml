@@ -6,15 +6,18 @@ seeds = false
 skip-lint = false
 
 # Program IDs. Placeholder: jalankan `anchor keys sync` setelah `anchor build`
-# agar Pubkey di bawah otomatis disinkronkan ke programs/hybrid_fusion/src/lib.rs.
+# agar Pubkey di bawah otomatis disinkronkan ke programs/*/src/lib.rs.
 [programs.localnet]
 hybrid_fusion = "11111111111111111111111111111111"
+basket_fusion = "11111111111111111111111111111111"
 
 [programs.devnet]
 hybrid_fusion = "11111111111111111111111111111111"
+basket_fusion = "11111111111111111111111111111111"
 
 [programs.mainnet]
 hybrid_fusion = "11111111111111111111111111111111"
+basket_fusion = "11111111111111111111111111111111"
 
 [registry]
 url = "https://api.apr.dev"
@@ -25,5 +28,5 @@ wallet = "~/.config/solana/id.json"
 
 [scripts]
 build = "anchor build"
-test = "npx tsc -p tsconfig.json --noEmitOnError false; npx mocha dist/tests/hybrid_fusion.js --timeout 120000"
+test = "npx tsc -p tsconfig.json --noEmitOnError false; npx mocha dist/tests/*.js --timeout 120000"
 deploy = "anchor deploy"
