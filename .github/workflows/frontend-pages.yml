@@ -55,7 +55,7 @@ jobs:
       - name: Install Anchor CLI 0.30.1 (log diteruskan jika gagal)
         run: |
           set +e
-          cargo install --git https://github.com/coral-xyz/anchor --tag v0.30.1 anchor-cli --locked --force > /tmp/anchor-cli.log 2>&1
+          cargo install --git https://github.com/coral-xyz/anchor --tag v0.30.1 anchor-cli --force > /tmp/anchor-cli.log 2>&1
           code=$?
           if [ "$code" -ne 0 ]; then
             echo "=== anchor-cli install exit $code — ekor log ==="
