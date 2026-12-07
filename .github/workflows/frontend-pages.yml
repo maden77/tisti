@@ -72,6 +72,11 @@ jobs:
           command -v anchor
           anchor --version
 
+      - name: Seed reproducible program Cargo.lock dari Anchor 0.30.1
+        run: |
+          cp /tmp/anchor-src/Cargo.lock "$GITHUB_WORKSPACE/Cargo.lock"
+          cargo generate-lockfile
+
       - name: Generate IDL (anchor build, log diteruskan jika gagal)
         run: |
           set +e
