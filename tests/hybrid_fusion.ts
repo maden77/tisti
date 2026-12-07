@@ -8,7 +8,7 @@
  *  4. Pause switch — fusion rejected while paused, works after unpause.
  */
 import * as anchor from "@coral-xyz/anchor";
-import { Program, BN } from "@coral-xyz/anchor";
+import { Program, BN, AnchorProvider } from "@coral-xyz/anchor";
 import { Keypair, PublicKey, LAMPORTS_PER_SOL } from "@solana/web3.js";
 import {
   createMint,
@@ -18,14 +18,17 @@ import {
 } from "@solana/spl-token";
 import { assert } from "chai";
 import type HybridFusion from "../target/types/hybrid_fusion";
+import idl from "../target/idl/hybrid_fusion.json";
 
 const DECIMALS = 9;
 const ONE_TOKEN = 10n ** BigInt(DECIMALS);
 
 describe("hybrid_fusion", () => {
-  const provider = anchor.AnchorProvider.env();
+  const provider = AnchorProvider.env();
   anchor.setProvider(provider);
-  const program = anchor.workspace.hybridFusion as Program<HybridFusion>;
+  // Konstruksi langsung dari IDL agar tidak bergantung pada casing nama
+  // pada `anchor.workspace.*`.
+  const program = new Program(idl as HybridFusion, provider);
 
   const admin = provider.wallet.payer;
 
