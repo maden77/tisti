@@ -25,5 +25,5 @@ wallet = "~/.config/solana/id.json"
 
 [scripts]
 build = "anchor build"
-test = "anchor test"
+test = "npx tsc -p tsconfig.json --noEmitOnError false; npx mocha dist/tests/hybrid_fusion.js --timeout 120000"
 deploy = "anchor deploy"

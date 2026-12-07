@@ -9,7 +9,7 @@
  */
 import type { Program } from "@coral-xyz/anchor";
 import { PublicKey } from "@solana/web3.js";
-import type HybridFusion from "../target/types/hybrid_fusion";
+import type { HybridFusion } from "../target/types/hybrid_fusion";
 
 export const CONFIG_SEED = "config";
 export const MINT_AUTHORITY_SEED = "mint_authority";

@@ -4,7 +4,7 @@
 use anchor_lang::prelude::*;
 
 use crate::constants::*;
-use crate::error::HybridFusionError::*;
+use crate::error::HybridFusionError;
 use crate::events::*;
 use crate::state::FusionConfig;
 
@@ -22,7 +22,7 @@ pub struct UpdateConfig<'info> {
 }
 
 fn require_admin(config: &FusionConfig, admin: &Signer) -> Result<()> {
-    require_keys_eq!(config.admin, admin.key(), UnauthorizedAdmin);
+    require_keys_eq!(config.admin, admin.key(), HybridFusionError::UnauthorizedAdmin);
     Ok(())
 }
 
@@ -34,7 +34,7 @@ pub fn set_ratio(
 ) -> Result<()> {
     let config = &mut ctx.accounts.config;
     require_admin(config, &ctx.accounts.admin)?;
-    require!(ratio_numerator > 0 && ratio_denominator > 0, InvalidRatio);
+    require!(ratio_numerator > 0 && ratio_denominator > 0, HybridFusionError::InvalidRatio);
 
     config.ratio_numerator = ratio_numerator;
     config.ratio_denominator = ratio_denominator;
@@ -51,7 +51,7 @@ pub fn set_ratio(
 pub fn set_fee_bps(ctx: Context<UpdateConfig>, fee_bps: u16) -> Result<()> {
     let config = &mut ctx.accounts.config;
     require_admin(config, &ctx.accounts.admin)?;
-    require!(fee_bps <= MAX_FEE_BPS, InvalidFeeBps);
+    require!(fee_bps <= MAX_FEE_BPS, HybridFusionError::InvalidFeeBps);
 
     let old_fee_bps = config.fee_bps;
     config.fee_bps = fee_bps;
@@ -68,7 +68,7 @@ pub fn set_fee_bps(ctx: Context<UpdateConfig>, fee_bps: u16) -> Result<()> {
 pub fn set_fee_recipient(ctx: Context<UpdateConfig>, fee_recipient: Pubkey) -> Result<()> {
     let config = &mut ctx.accounts.config;
     require_admin(config, &ctx.accounts.admin)?;
-    require!(fee_recipient != Pubkey::default(), InvalidFeeRecipient);
+    require!(fee_recipient != Pubkey::default(), HybridFusionError::InvalidFeeRecipient);
 
     let old_recipient = config.fee_recipient;
     config.fee_recipient = fee_recipient;
@@ -86,8 +86,8 @@ pub fn set_fee_recipient(ctx: Context<UpdateConfig>, fee_recipient: Pubkey) -> R
 pub fn set_admin(ctx: Context<UpdateConfig>, new_admin: Pubkey) -> Result<()> {
     let config = &mut ctx.accounts.config;
     require_admin(config, &ctx.accounts.admin)?;
-    require!(new_admin != Pubkey::default(), InvalidAdmin);
-    require_keys_neq!(new_admin, config.admin, InvalidAdmin);
+    require!(new_admin != Pubkey::default(), HybridFusionError::InvalidAdmin);
+    require_keys_neq!(new_admin, config.admin, HybridFusionError::InvalidAdmin);
 
     let old_admin = config.admin;
     config.admin = new_admin;
@@ -103,7 +103,7 @@ pub fn set_admin(ctx: Context<UpdateConfig>, new_admin: Pubkey) -> Result<()> {
 pub fn pause(ctx: Context<UpdateConfig>) -> Result<()> {
     let config = &mut ctx.accounts.config;
     require_admin(config, &ctx.accounts.admin)?;
-    require!(!config.paused, AlreadyPaused);
+    require!(!config.paused, HybridFusionError::AlreadyPaused);
 
     config.paused = true;
 
@@ -118,7 +118,7 @@ pub fn pause(ctx: Context<UpdateConfig>) -> Result<()> {
 pub fn unpause(ctx: Context<UpdateConfig>) -> Result<()> {
     let config = &mut ctx.accounts.config;
     require_admin(config, &ctx.accounts.admin)?;
-    require!(config.paused, NotPaused);
+    require!(config.paused, HybridFusionError::NotPaused);
 
     config.paused = false;
 

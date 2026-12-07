@@ -12,3 +12,10 @@ panic = "abort"
 [profile.release.build-override]
 opt-level = 3
 incremental = false
+
+# Temporary compat patch: proc-macro2 >= 1.0.100 removed
+# `proc_macro2::Span::source_file()` which anchor-syn 0.30.x uses during IDL
+# generation. The vendored copy below replaces that call with a stable path
+# resolution. Remove this patch when upgrading to Anchor >= 0.31.
+[patch.crates-io]
+anchor-syn = { path = "vendor/anchor-syn" }

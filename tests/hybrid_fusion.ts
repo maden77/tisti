@@ -17,8 +17,12 @@ import {
   getAccount,
 } from "@solana/spl-token";
 import { assert } from "chai";
-import type HybridFusion from "../target/types/hybrid_fusion";
-import idl from "../target/idl/hybrid_fusion.json";
+// CommonJS require resolved from the working directory so it also works
+// after `tsc` emits to `dist/`. Node 22 ESM loader rejects bare JSON imports.
+const nodePath = require("path");
+const idl = require(
+  nodePath.join(process.cwd(), "target", "idl", "hybrid_fusion.json"),
+);
 
 const DECIMALS = 9;
 const ONE_TOKEN = 10n ** BigInt(DECIMALS);
@@ -26,11 +30,11 @@ const ONE_TOKEN = 10n ** BigInt(DECIMALS);
 describe("hybrid_fusion", () => {
   const provider = AnchorProvider.env();
   anchor.setProvider(provider);
-  // Konstruksi langsung dari IDL agar tidak bergantung pada casing nama
-  // pada `anchor.workspace.*`.
-  const program = new Program(idl as HybridFusion, provider);
+  // Cast to `any`: the generated IDL types union account shapes across all
+  // instructions and reject per-instruction account objects under strict TS.
+  const program = new Program(idl, provider) as any;
 
-  const admin = provider.wallet.payer;
+  const admin = (provider.wallet as unknown as { payer: Keypair }).payer;
 
   let user: Keypair;
   let feeRecipient: Keypair;
@@ -174,12 +178,12 @@ describe("hybrid_fusion", () => {
     const config = await program.account.fusionConfig.fetch(configPda);
     assert.equal(config.totalFusedInput.toString(), (10n * ONE_TOKEN).toString());
     assert.equal(config.totalMintedOutput.toString(), (20n * ONE_TOKEN).toString());
-    assert.equal(config.totalFeesMinted.toString(), (100n * 10n ** 7n).toString());
+    assert.equal(config.totalFeesMinted.toString(), (10n * 10n ** 7n).toString());
 
     // User statistics PDA.
     const state = await program.account.userFusionState.fetch(userStatePda);
     assert.equal(state.fusionCount.toNumber(), 1);
-    assert.equal(state.totalFusedInput.toString(), (10n * ONE_TOKEN).toString());
+    assert.equal(state.totalInputFused.toString(), (10n * ONE_TOKEN).toString());
     assert.equal(state.totalOutputMinted.toString(), "19900000000");
     assert.equal(state.totalFeesPaid.toString(), "100000000");
   });

@@ -4,7 +4,7 @@ use anchor_lang::prelude::*;
 use anchor_spl::token::Mint;
 
 use crate::constants::*;
-use crate::error::HybridFusionError::*;
+use crate::error::HybridFusionError;
 use crate::events::*;
 use crate::state::FusionConfig;
 
@@ -45,12 +45,12 @@ pub fn handler(
     fee_recipient: Pubkey,
 ) -> Result<()> {
     // ---- Parameter validation -------------------------------------------------
-    require!(ratio_numerator > 0 && ratio_denominator > 0, InvalidRatio);
-    require!(fee_bps <= MAX_FEE_BPS, InvalidFeeBps);
-    require!(fee_recipient != Pubkey::default(), InvalidFeeRecipient);
+    require!(ratio_numerator > 0 && ratio_denominator > 0, HybridFusionError::InvalidRatio);
+    require!(fee_bps <= MAX_FEE_BPS, HybridFusionError::InvalidFeeBps);
+    require!(fee_recipient != Pubkey::default(), HybridFusionError::InvalidFeeRecipient);
     require!(
         ctx.accounts.input_mint.key() != ctx.accounts.output_mint.key(),
-        SameMint
+        HybridFusionError::SameMint
     );
 
     // The output mint must be controlled by our PDA so that only this program
@@ -59,7 +59,7 @@ pub fn handler(
     require!(
         ctx.accounts.output_mint.mint_authority.as_ref()
             == Some(&expected_mint_authority).into(),
-        InvalidMintAuthority
+        HybridFusionError::InvalidMintAuthority
     );
 
     // ---- Persist config -------------------------------------------------------

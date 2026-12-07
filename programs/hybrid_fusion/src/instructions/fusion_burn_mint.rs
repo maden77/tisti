@@ -12,12 +12,23 @@
 //! 5. Update aggregate config totals and the per-user statistics PDA.
 
 use anchor_lang::prelude::*;
-use anchor_spl::token::{burn, mint_to, Burn, Mint, MintTo, Token, TokenAccount};
+use anchor_lang::solana_program::program_pack::Pack;
+use anchor_spl::token::{burn, mint_to, Burn, MintTo, Token};
+use anchor_spl::token::spl_token::{
+    self,
+    state::{Account as SplTokenAccount, Mint as SplMint},
+};
 
 use crate::constants::*;
+use crate::error::HybridFusionError;
 use crate::error::HybridFusionError::*;
 use crate::events::*;
 use crate::state::{FusionConfig, UserFusionState};
+
+// NOTE: SPL mints/ATAs below use `UncheckedAccount` plus manual validation.
+// The heavy `Account<'info, Mint>/TokenAccount>` wrappers pushed the derived
+// `try_accounts` frame past the 4096-byte SBF stack limit (runtime access
+// violation), so they are unpacked by hand in the handler instead.
 
 #[derive(Accounts)]
 pub struct FusionBurnMint<'info> {
@@ -42,32 +53,30 @@ pub struct FusionBurnMint<'info> {
     )]
     pub user_state: Account<'info, UserFusionState>,
 
-    pub input_mint: Account<'info, Mint>,
-    pub output_mint: Account<'info, Mint>,
+    /// CHECK: Validated in the handler: key == config.input_mint, owner == SPL token
+    /// program, and unpacked as an SPL mint; replaced with UncheckedAccount to keep
+    /// the derived try_accounts frame under the 4096-byte SBF stack limit.
+    #[account(mut)]
+    pub input_mint: UncheckedAccount<'info>,
+    /// CHECK: Validated in the handler: key == config.output_mint, owner == SPL token
+    /// program, and mint_authority == the mint-authority PDA.
+    #[account(mut)]
+    pub output_mint: UncheckedAccount<'info>,
 
-    /// User's input-token ATA; user is the burn authority.
-    #[account(
-        mut,
-        constraint = user_input_ata.mint == input_mint.key() @ MintMismatch,
-        constraint = user_input_ata.owner == user.key() @ UnauthorizedAdmin,
-    )]
-    pub user_input_ata: Account<'info, TokenAccount>,
+    /// CHECK: Validated in the handler: SPL token account, mint == config.input_mint,
+    /// owner == user; user is the burn authority for the CPI.
+    #[account(mut)]
+    pub user_input_ata: UncheckedAccount<'info>,
 
-    /// Receives the user share of output tokens.
-    #[account(
-        mut,
-        constraint = user_output_ata.mint == output_mint.key() @ MintMismatch,
-        constraint = user_output_ata.owner == user.key() @ UnauthorizedAdmin,
-    )]
-    pub user_output_ata: Account<'info, TokenAccount>,
+    /// CHECK: Validated in the handler: SPL token account, mint == config.output_mint,
+    /// owner == user; receives the user share of output tokens.
+    #[account(mut)]
+    pub user_output_ata: UncheckedAccount<'info>,
 
-    /// Receives the protocol fee in output tokens; owner = config.fee_recipient.
-    #[account(
-        mut,
-        constraint = fee_recipient_ata.mint == output_mint.key() @ MintMismatch,
-        constraint = fee_recipient_ata.owner == config.fee_recipient @ UnauthorizedAdmin,
-    )]
-    pub fee_recipient_ata: Account<'info, TokenAccount>,
+    /// CHECK: Validated in the handler: SPL token account, mint == config.output_mint,
+    /// owner == config.fee_recipient; receives the protocol fee.
+    #[account(mut)]
+    pub fee_recipient_ata: UncheckedAccount<'info>,
 
     /// CHECK: PDA that holds output-mint authority; signs the mint_to CPIs.
     #[account(
@@ -84,16 +93,71 @@ pub fn handler(ctx: Context<FusionBurnMint>, input_amount: u64) -> Result<()> {
     let config = &ctx.accounts.config;
 
     // ---- Guards ---------------------------------------------------------------
-    require!(!config.paused, ProtocolPaused);
-    require!(input_amount > 0, ZeroAmount);
-    require_eq!(ctx.accounts.input_mint.key(), config.input_mint, MintMismatch);
-    require_eq!(ctx.accounts.output_mint.key(), config.output_mint, MintMismatch);
+    require!(!config.paused, HybridFusionError::ProtocolPaused);
+    require!(input_amount > 0, HybridFusionError::ZeroAmount);
+    require_eq!(
+        ctx.accounts.input_mint.key(),
+        config.input_mint,
+        HybridFusionError::MintMismatch
+    );
+    require_eq!(
+        ctx.accounts.output_mint.key(),
+        config.output_mint,
+        HybridFusionError::MintMismatch
+    );
+
+    // ---- Manual SPL account validation (replaces heavy Account wrappers) ----
+    let token_program_id = spl_token::ID;
+    require_keys_eq!(
+        *ctx.accounts.input_mint.owner,
+        token_program_id,
+        HybridFusionError::MintMismatch
+    );
+    require_keys_eq!(
+        *ctx.accounts.output_mint.owner,
+        token_program_id,
+        HybridFusionError::MintMismatch
+    );
+
+    let output_mint_state = SplMint::unpack(&ctx.accounts.output_mint.try_borrow_data()?)
+        .map_err(|_| HybridFusionError::InvalidMintAuthority)?;
+    require!(
+        output_mint_state.mint_authority.as_ref() == Some(&ctx.accounts.mint_authority.key()).into(),
+        HybridFusionError::InvalidMintAuthority
+    );
+
+    let input_ata = SplTokenAccount::unpack(&ctx.accounts.user_input_ata.try_borrow_data()?)
+        .map_err(|_| HybridFusionError::MintMismatch)?;
+    require_keys_eq!(input_ata.mint, config.input_mint.key(), HybridFusionError::MintMismatch);
+    require_keys_eq!(
+        input_ata.owner,
+        ctx.accounts.user.key(),
+        HybridFusionError::UnauthorizedAdmin
+    );
+
+    let user_ata = SplTokenAccount::unpack(&ctx.accounts.user_output_ata.try_borrow_data()?)
+        .map_err(|_| HybridFusionError::MintMismatch)?;
+    require_keys_eq!(user_ata.mint, config.output_mint.key(), HybridFusionError::MintMismatch);
+    require_keys_eq!(
+        user_ata.owner,
+        ctx.accounts.user.key(),
+        HybridFusionError::UnauthorizedAdmin
+    );
+
+    let fee_ata = SplTokenAccount::unpack(&ctx.accounts.fee_recipient_ata.try_borrow_data()?)
+        .map_err(|_| HybridFusionError::MintMismatch)?;
+    require_keys_eq!(fee_ata.mint, config.output_mint.key(), HybridFusionError::MintMismatch);
+    require_keys_eq!(
+        fee_ata.owner,
+        config.fee_recipient.key(),
+        HybridFusionError::UnauthorizedAdmin
+    );
 
     // Validate (and initialize on first use) the user statistics PDA.
     let user_state = &mut ctx.accounts.user_state;
     if user_state.fusion_count > 0 {
-        require_keys_eq!(user_state.owner, ctx.accounts.user.key(), UserStateMismatch);
-        require_keys_eq!(user_state.config, config.key(), UserStateMismatch);
+        require_keys_eq!(user_state.owner, ctx.accounts.user.key(), HybridFusionError::UserStateMismatch);
+        require_keys_eq!(user_state.config, config.key(), HybridFusionError::UserStateMismatch);
     } else {
         user_state.owner = ctx.accounts.user.key();
         user_state.config = config.key();
@@ -124,9 +188,10 @@ pub fn handler(ctx: Context<FusionBurnMint>, input_amount: u64) -> Result<()> {
         .ok_or(ArithmeticOverflow)?;
     let user_output = gross_output.checked_sub(fee_amount).ok_or(ArithmeticOverflow)?;
 
-    require!(gross_output > 0, ZeroOutput);
-    require!(user_output <= u64::MAX as u128, AmountOverflow);
-    require!(fee_amount <= u64::MAX as u128, AmountOverflow);
+    require!(gross_output > 0, HybridFusionError::ZeroOutput);
+    require!(gross_output <= u64::MAX as u128, HybridFusionError::AmountOverflow);
+    require!(user_output <= u64::MAX as u128, HybridFusionError::AmountOverflow);
+    require!(fee_amount <= u64::MAX as u128, HybridFusionError::AmountOverflow);
 
     // ---- 3. Mint output tokens (PDA-signed) ------------------------------------
     let signer_seeds: &[&[u8]] = &[SEED_MINT_AUTHORITY, &[config.mint_authority_bump]];
