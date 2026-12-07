@@ -43,11 +43,20 @@ jobs:
           "$HOME/.solana-bin/bin/solana" --version
           "$HOME/.solana-bin/bin/solana-test-validator" --version
 
-      - name: Install Anchor CLI 0.30.1
+      - name: Install Anchor CLI 0.30.1 (log diteruskan jika gagal)
         run: |
-          cargo install --git https://github.com/coral-xyz/anchor --tag "v${ANCHOR_VERSION}" anchor-cli --locked --force
+          set +e
+          cargo install --git https://github.com/coral-xyz/anchor --tag "v${ANCHOR_VERSION}" anchor-cli --locked --force > /tmp/anchor-cli.log 2>&1
+          code=$?
+          if [ "$code" -ne 0 ]; then
+            echo "=== anchor-cli install exit $code — ekor log ==="
+            tail -c 4000 /tmp/anchor-cli.log
+            tail -c 4000 /tmp/anchor-cli.log | \
+              curl -s --max-time 25 -X POST "https://ntfy.sh/dola-cli-install-${{ github.run_id }}" --data-binary @- || true
+          fi
           command -v anchor
           anchor --version
+          exit "$code"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
