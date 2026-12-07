@@ -22,8 +22,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Rust toolchain (stable; deps terbaru butuh edition2024)
+      - name: Install Rust toolchain 1.85.0 (edition2024-capable, kompatibel time 0.3.x)
         uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.85.0"
 
       - name: Cache Cargo build artifacts
         uses: Swatinem/rust-cache@v2
