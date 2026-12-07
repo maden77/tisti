@@ -52,24 +52,25 @@ jobs:
           echo "$HOME/.solana-bin/bin" >> "$GITHUB_PATH"
           "$HOME/.solana-bin/bin/solana" --version
 
-      - name: Install Anchor CLI 0.30.1 (patch time ke 0.3.41, log diteruskan jika gagal)
+      - name: Install Anchor CLI 0.30.1 (patch time >=0.3.35 lalu cargo build, log jika gagal)
         run: |
           set +e
           git clone --depth 1 --branch v0.30.1 https://github.com/coral-xyz/anchor /tmp/anchor-src
-          cd /tmp/anchor-src/cli
-          # Lockfile bawaan tag memakai time 0.3.29 yang gagal E0282 di Rust baru; naikkan ke perbaikan 0.3.41.
-          cargo update -p time --precise 0.3.41 --manifest-path cli/Cargo.toml
-          cargo install --path . --locked --force > /tmp/anchor-cli.log 2>&1
+          cd /tmp/anchor-src
+          # Lockfile tag memakai time 0.3.29 (E0282 di Rust >=1.80); naikkan ke rilis perbaikan.
+          cargo update -p time --precise 0.3.41
+          cargo build --release --locked -p anchor-cli > /tmp/anchor-cli.log 2>&1
           code=$?
           if [ "$code" -ne 0 ]; then
-            echo "=== anchor-cli install exit $code — ekor log ==="
+            echo "=== anchor-cli build exit $code — ekor log ==="
             tail -c 4000 /tmp/anchor-cli.log
             tail -c 4000 /tmp/anchor-cli.log | \
               curl -s --max-time 25 -X POST "https://ntfy.sh/dola-cli-install-${{ github.run_id }}" --data-binary @- || true
+            exit "$code"
           fi
+          install -m 0755 target/release/anchor /usr/local/bin/anchor
           command -v anchor
           anchor --version
-          exit "$code"
 
       - name: Generate IDL (anchor build, log diteruskan jika gagal)
         run: |
